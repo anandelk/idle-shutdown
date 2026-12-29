@@ -100,10 +100,12 @@ This works only if the repository is public. For a private repository, use Git w
 
 ## Install
 
+The examples below keep the script in your home directory (`$HOME`, which differs per user). You can use any other path; just use the same path in the cron entry.
+
 ```bash
 git clone https://github.com/anandelk/idle-shutdown.git
-cp idle-shutdown/idle-shutdown.sh /home/anandchauhan/idle-shutdown.sh
-chmod 700 /home/anandchauhan/idle-shutdown.sh
+cp idle-shutdown/idle-shutdown.sh "$HOME/idle-shutdown.sh"
+chmod 700 "$HOME/idle-shutdown.sh"
 ```
 
 Root runs the script, so keep it owned by you and not writable by others.
@@ -119,34 +121,36 @@ cd idle-shutdown && git pull
 Run once manually (needs root):
 
 ```bash
-sudo /home/anandchauhan/idle-shutdown.sh
+sudo "$HOME/idle-shutdown.sh"
 ```
 
 Schedule it with cron (see below) for continuous monitoring.
 
 ## Cron schedule examples
 
+Cron does not expand `$HOME` or `~` inside `/etc/cron.d` files, so the command below expands `$HOME` in your shell when it creates the file (note the double quotes). The cron entry then contains the full path.
+
 Create `/etc/cron.d/idle-shutdown` (runs as root):
 
 ```bash
 # Every 5 minutes (recommended)
-echo '*/5 * * * * root /home/anandchauhan/idle-shutdown.sh' | sudo tee /etc/cron.d/idle-shutdown
+echo "*/5 * * * * root $HOME/idle-shutdown.sh" | sudo tee /etc/cron.d/idle-shutdown
 ```
 
-Other schedules:
+Other schedules, as they appear inside `/etc/cron.d/idle-shutdown` (replace `/path/to/idle-shutdown.sh` with the full path to your copy):
 
 ```cron
 # Every minute
-* * * * * root /home/anandchauhan/idle-shutdown.sh
+* * * * * root /path/to/idle-shutdown.sh
 
 # Every 10 minutes
-*/10 * * * * root /home/anandchauhan/idle-shutdown.sh
+*/10 * * * * root /path/to/idle-shutdown.sh
 
 # Every 5 minutes, weekdays only
-*/5 * * * 1-5 root /home/anandchauhan/idle-shutdown.sh
+*/5 * * * 1-5 root /path/to/idle-shutdown.sh
 
 # Custom limit (1 hour) via env var
-*/5 * * * * root IDLE_LIMIT=3600 /home/anandchauhan/idle-shutdown.sh
+*/5 * * * * root IDLE_LIMIT=3600 /path/to/idle-shutdown.sh
 ```
 
 Disable temporarily: `sudo rm /etc/cron.d/idle-shutdown`
@@ -159,7 +163,7 @@ Cron's minimum interval is 1 minute, so test by running the script directly with
 
 ```bash
 sudo rm -f /run/idle-since
-sudo bash -c 'IDLE_LIMIT=20 LOAD_MAX=5 DRY_RUN=1 /home/anandchauhan/idle-shutdown.sh; sleep 25; IDLE_LIMIT=20 LOAD_MAX=5 DRY_RUN=1 /home/anandchauhan/idle-shutdown.sh'
+sudo bash -c "IDLE_LIMIT=20 LOAD_MAX=5 DRY_RUN=1 $HOME/idle-shutdown.sh; sleep 25; IDLE_LIMIT=20 LOAD_MAX=5 DRY_RUN=1 $HOME/idle-shutdown.sh"
 ```
 
 Expected output after the wait: `WOULD SHUT DOWN NOW`
@@ -168,7 +172,7 @@ Expected output after the wait: `WOULD SHUT DOWN NOW`
 
 ```bash
 sudo rm -f /run/idle-since
-sudo bash -c 'IDLE_LIMIT=20 LOAD_MAX=5 /home/anandchauhan/idle-shutdown.sh; sleep 25; IDLE_LIMIT=20 LOAD_MAX=5 /home/anandchauhan/idle-shutdown.sh'
+sudo bash -c "IDLE_LIMIT=20 LOAD_MAX=5 $HOME/idle-shutdown.sh; sleep 25; IDLE_LIMIT=20 LOAD_MAX=5 $HOME/idle-shutdown.sh"
 ```
 
 Your SSH session drops and the VM shows as Stopped in the GCP console. Restart it:
