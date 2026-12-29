@@ -2,7 +2,7 @@
 
 **Version 1.0.0**
 
-A small Bash script that automatically shuts down a Linux machine after a period of inactivity (default: 2 hours). Built for GCP test/lab VMs to save cost: an OS-level shutdown puts the VM in the `TERMINATED` state, which stops compute billing (persistent disks and reserved static IPs are still billed).
+A small Bash script that automatically shuts down a Linux machine after a period of inactivity (default: 2 hours). Use it to save cost, power, or resources on any system that doesn't need to run around the clock.
 
 ## How it works
 
