@@ -100,7 +100,7 @@ This works only if the repository is public. For a private repository, use Git w
 
 ## Install
 
-The examples below keep the script in your home directory (`$HOME`, which differs per user). You can use any other path; just use the same path in the cron entry.
+**Recommended location:** keep the script at `/home/<user>/idle-shutdown.sh` (that is, `$HOME/idle-shutdown.sh`, where `<user>` is your login name). The script can run from any folder it was downloaded to, but one fixed, easy-to-remember path means you never have to search several folders to find it, and the same path is used in the cron entry, the start command and the tests below. If you choose another location, use that path everywhere instead.
 
 ```bash
 git clone https://github.com/anandelk/idle-shutdown.git
@@ -114,7 +114,10 @@ To pull updates later:
 
 ```bash
 cd idle-shutdown && git pull
+cp idle-shutdown.sh "$HOME/idle-shutdown.sh"
 ```
+
+Find where the script is at any time: `ls -l "$HOME/idle-shutdown.sh"` or `cat /etc/cron.d/idle-shutdown`.
 
 ## Start command
 
@@ -128,7 +131,7 @@ Schedule it with cron (see below) for continuous monitoring.
 
 ## Cron schedule examples
 
-Cron does not expand `$HOME` or `~` inside `/etc/cron.d` files, so the command below expands `$HOME` in your shell when it creates the file (note the double quotes). The cron entry then contains the full path.
+Cron does not expand `$HOME` or `~` inside `/etc/cron.d` files, so the command below expands `$HOME` in your shell when it creates the file (note the double quotes). The cron entry then contains the full path, for example `/home/<user>/idle-shutdown.sh`.
 
 Create `/etc/cron.d/idle-shutdown` (runs as root):
 
@@ -137,20 +140,20 @@ Create `/etc/cron.d/idle-shutdown` (runs as root):
 echo "*/5 * * * * root $HOME/idle-shutdown.sh" | sudo tee /etc/cron.d/idle-shutdown
 ```
 
-Other schedules, as they appear inside `/etc/cron.d/idle-shutdown` (replace `/path/to/idle-shutdown.sh` with the full path to your copy):
+Other schedules, as they appear inside `/etc/cron.d/idle-shutdown` (replace `<user>` with your login name, or use the full path to your copy):
 
 ```cron
 # Every minute
-* * * * * root /path/to/idle-shutdown.sh
+* * * * * root /home/<user>/idle-shutdown.sh
 
 # Every 10 minutes
-*/10 * * * * root /path/to/idle-shutdown.sh
+*/10 * * * * root /home/<user>/idle-shutdown.sh
 
 # Every 5 minutes, weekdays only
-*/5 * * * 1-5 root /path/to/idle-shutdown.sh
+*/5 * * * 1-5 root /home/<user>/idle-shutdown.sh
 
 # Custom limit (1 hour) via env var
-*/5 * * * * root IDLE_LIMIT=3600 /path/to/idle-shutdown.sh
+*/5 * * * * root IDLE_LIMIT=3600 /home/<user>/idle-shutdown.sh
 ```
 
 Disable temporarily: `sudo rm /etc/cron.d/idle-shutdown`
