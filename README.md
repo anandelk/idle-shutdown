@@ -25,6 +25,48 @@ Pass as environment variables, or edit the defaults at the top of the script.
 
 Tune `LOAD_MAX` to your VM's idle load (check `uptime`). For example, use about 1.5 on a 2-vCPU VM running Elasticsearch/Kibana.
 
+## Prerequisite: install Git
+
+Check whether Git is already installed:
+
+```bash
+git --version
+```
+
+If the command is not found, install Git with your distribution's package manager:
+
+| Distribution | Install command |
+|---|---|
+| Debian / Ubuntu | `sudo apt-get update && sudo apt-get install -y git` |
+| RHEL 8+ / CentOS Stream / Rocky / AlmaLinux / Fedora | `sudo dnf install -y git` |
+| RHEL 7 / CentOS 7 / older Fedora | `sudo yum install -y git` |
+| Amazon Linux | `sudo dnf install -y git` (AL2023) or `sudo yum install -y git` (AL2) |
+| openSUSE / SLES | `sudo zypper install git` |
+| Arch Linux | `sudo pacman -S git` |
+| Alpine | `sudo apk add git` |
+
+Official references:
+
+- Git: Install for Linux (commands for every major distribution): <https://git-scm.com/install/linux>
+- Git: Build from source (if your distribution ships an old version): <https://git-scm.com/install/source>
+- Pro Git book, "Installing Git": <https://git-scm.com/book/en/v2/Getting-Started-Installing-Git>
+
+Note: RHEL and its derivatives typically ship older Git versions, which is fine for cloning this repository.
+
+Verify the installation:
+
+```bash
+git --version
+```
+
+No Git? You can also download the script without it:
+
+```bash
+curl -fsSL -o idle-shutdown.sh https://raw.githubusercontent.com/anandelk/idle-shutdown/main/idle-shutdown.sh
+```
+
+This works only if the repository is public. For a private repository, use Git with authentication.
+
 ## Install
 
 ```bash
@@ -34,6 +76,12 @@ chmod 700 /home/anandchauhan/idle-shutdown.sh
 ```
 
 Root runs the script, so keep it owned by you and not writable by others.
+
+To pull updates later:
+
+```bash
+cd idle-shutdown && git pull
+```
 
 ## Start command
 
