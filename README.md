@@ -13,6 +13,37 @@ The script runs periodically from cron and treats the machine as **idle** when b
 
 Any activity refreshes a timer stored in `/run/idle-since`. Once the machine has been idle for `IDLE_LIMIT` seconds, it runs `shutdown -h now`. The timer resets on reboot.
 
+## What happens at shutdown
+
+When the idle limit is reached, the script runs `shutdown -h now "Auto shutdown: idle"`. On systemd-based distributions this is a normal, graceful shutdown, not a power cut:
+
+1. Logged-in terminals (if any) receive the broadcast message `Auto shutdown: idle`. There is no extra warning period; the shutdown starts immediately.
+2. systemd stops all services in reverse dependency order, sending SIGTERM first. Services started by systemd (for example database, search, log-pipeline or web services installed from packages) stop cleanly.
+3. A service that has not stopped when its stop timeout expires (default 90 seconds, configurable per service with `TimeoutStopSec`) is killed with SIGKILL. Some services, such as Elasticsearch, ship a unit file with no stop timeout, so systemd waits for them to finish.
+4. Processes started by hand (terminal, `nohup`, `tmux`, `screen`) receive SIGTERM, then SIGKILL. They stop gracefully only if they handle SIGTERM (for example `signal.signal(signal.SIGTERM, handler)` in Python). To get a clean stop and automatic start after boot, run such programs as systemd services.
+5. Filesystems are unmounted and the machine powers off.
+
+The script does not stop services itself. It relies on the normal shutdown sequence. If you need extra pre-shutdown steps (for example flushing data), add them to the script before the `shutdown` command.
+
+## Scenarios
+
+| Scenario | What happens | Reason |
+|---|---|---|
+| VM is turned on and nobody ever logs in via SSH | Shuts down about `IDLE_LIMIT` after the first cron run (roughly 2 hours plus up to 5 minutes after boot) | No terminal activity and low load. `/run/idle-since` is created on the first run after boot, and cron does not depend on any SSH session. |
+| Logged in and working (typing in a terminal) | Does not shut down | Terminal activity refreshes the timer on every cron run. |
+| Logged in, but no typing for `IDLE_LIMIT` and load is low | Shuts down | The session counts as idle once its last keyboard activity is older than `IDLE_LIMIT`. |
+| Browser SSH tab or SSH client left open and untouched | Shuts down after `IDLE_LIMIT` | An open session without keyboard activity is idle. |
+| Log in shortly before the deadline (for example at 1h 50m) | Timer restarts; a full `IDLE_LIMIT` from your last activity | Activity resets the timer. |
+| Long-running job or busy service keeps load above `LOAD_MAX` | Does not shut down | The machine counts as busy. Raise `LOAD_MAX` if idle services keep load high. |
+| Using services remotely with no SSH login (web UI, API clients) | Shuts down after `IDLE_LIMIT` | Only terminal activity and CPU load are checked; network use is not detected. See Limitations. |
+| Machine reboots | Timer starts again from the first cron run | `/run` is cleared on boot. |
+| Cron is disabled or not running | Never shuts down | Nothing runs the script. Check with `systemctl is-enabled cron \|\| systemctl is-enabled crond`. |
+
+## Limitations
+
+- The script only looks at terminal sessions and load average on the machine it runs on. With several machines, a machine nobody logs into counts as idle even if its services are being used from elsewhere. Install it only where that is acceptable, or add your own "busy" check (for example, established connections on a service port) before the shutdown step.
+- A short work pause is not a problem, but anything longer than `IDLE_LIMIT` without keyboard activity or load will shut the machine down. Choose `IDLE_LIMIT` to match how long you may be away.
+
 ## Settings
 
 Pass as environment variables, or edit the defaults at the top of the script.
@@ -157,8 +188,6 @@ date -d @$(cat /run/idle-since)               # when the current idle period sta
 
 ## Notes
 
-- A browser SSH tab left open but untouched counts as idle after `IDLE_LIMIT`.
-- Long-running jobs keep load above `LOAD_MAX` and block shutdown; adjust `LOAD_MAX` if the VM never shuts down.
 - Optional complement: a GCP instance schedule (Compute Engine > Instance schedules) to stop the VM at fixed times.
 
 ## Changelog
