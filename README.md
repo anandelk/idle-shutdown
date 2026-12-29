@@ -4,6 +4,19 @@
 
 A small Bash script that automatically shuts down a Linux machine after a period of inactivity (default: 2 hours). Use it to save cost, power, or resources on any system that doesn't need to run around the clock.
 
+## Where it works
+
+The script runs inside the Linux operating system, so it does not depend on where that system is hosted. Any Linux machine that meets the requirements can use it: a physical server or desktop, a virtual machine on a hypervisor, or a cloud instance.
+
+**Requirements:** Linux with Bash, `cron`, `who` and `/sbin/shutdown`; root access (the cron job runs as root); systemd for the graceful service shutdown described below.
+
+| Environment | Works? | Notes |
+|---|---|---|
+| Physical server or desktop | Yes | The machine powers off. You turn it on again manually, or by Wake-on-LAN or IPMI. |
+| VM on a hypervisor (VMware, KVM/libvirt, VirtualBox, Hyper-V, Proxmox) | Yes | The guest powers off. Start it again from the hypervisor. |
+| Cloud VM (AWS EC2, Azure, Google Cloud, or any other provider) | Yes | See "After shutdown: platform behavior" for what is still billed. |
+| Docker or other containers | Usually not | Typical containers have no cron, no systemd and no way to power off a host, so the script has nothing to run it or stop. Run it on the host or VM, and use `docker stop` or your orchestrator for containers. Only system containers that run systemd and cron behave like a normal machine. |
+
 ## How it works
 
 The script runs periodically from cron and treats the machine as **idle** when both are true:
@@ -25,11 +38,25 @@ When the idle limit is reached, the script runs `shutdown -h now "Auto shutdown:
 
 The script does not stop services itself. It relies on the normal shutdown sequence. If you need extra pre-shutdown steps (for example flushing data), add them to the script before the `shutdown` command.
 
+## After shutdown: platform behavior
+
+The script only powers off the operating system. What that means for cost or power depends on the platform:
+
+| Platform | State after an OS shutdown | Billing / notes |
+|---|---|---|
+| Google Cloud (Compute Engine) | `TERMINATED` | Compute billing stops. Persistent disks and reserved static IPs are still billed. |
+| AWS EC2 | `stopped` (default shutdown behavior) | Compute billing stops. EBS volumes and Elastic IPs are still billed. If the instance's "shutdown behavior" is set to `terminate`, the instance is deleted, so check this setting before using the script. |
+| Azure | `Stopped` but still allocated | An OS shutdown does not deallocate the VM, so compute charges can continue. Deallocate it from the portal or with `az vm deallocate` to stop compute billing. |
+| VMware, KVM, VirtualBox, Hyper-V, Proxmox | Powered off | Frees host CPU and memory; no cloud billing involved. |
+| Physical machine | Powered off | Saves power. |
+
+Platform behavior and pricing change, so confirm the details in your provider's documentation.
+
 ## Scenarios
 
 | Scenario | What happens | Reason |
 |---|---|---|
-| VM is turned on and nobody ever logs in via SSH | Shuts down about `IDLE_LIMIT` after the first cron run (roughly 2 hours plus up to 5 minutes after boot) | No terminal activity and low load. `/run/idle-since` is created on the first run after boot, and cron does not depend on any SSH session. |
+| Machine or VM is powered on and nobody ever logs in via SSH | Shuts down about `IDLE_LIMIT` after the first cron run (roughly 2 hours plus up to 5 minutes after boot) | No terminal activity and low load. `/run/idle-since` is created on the first run after boot, and cron does not depend on any SSH session. |
 | Logged in and working (typing in a terminal) | Does not shut down | Terminal activity refreshes the timer on every cron run. |
 | Logged in, but no typing for `IDLE_LIMIT` and load is low | Shuts down | The session counts as idle once its last keyboard activity is older than `IDLE_LIMIT`. |
 | Browser SSH tab or SSH client left open and untouched | Shuts down after `IDLE_LIMIT` | An open session without keyboard activity is idle. |
@@ -54,7 +81,7 @@ Pass as environment variables, or edit the defaults at the top of the script.
 | `LOAD_MAX` | `0.5` | 1-min load average above this counts as busy |
 | `DRY_RUN` | unset | If set, prints `WOULD SHUT DOWN NOW` instead of shutting down |
 
-Tune `LOAD_MAX` to your VM's idle load (check `uptime`). For example, use about 1.5 on a 2-vCPU VM running Elasticsearch/Kibana.
+Tune `LOAD_MAX` to your machine's idle load (check `uptime`). For example, use about 1.5 on a 2-vCPU machine running Elasticsearch/Kibana.
 
 ## Prerequisite: install Git
 
@@ -171,18 +198,24 @@ sudo bash -c "IDLE_LIMIT=20 LOAD_MAX=5 DRY_RUN=1 $HOME/idle-shutdown.sh; sleep 2
 
 Expected output after the wait: `WOULD SHUT DOWN NOW`
 
-**Real test (the VM will stop):**
+**Real test (the machine will power off):**
 
 ```bash
 sudo rm -f /run/idle-since
 sudo bash -c "IDLE_LIMIT=20 LOAD_MAX=5 $HOME/idle-shutdown.sh; sleep 25; IDLE_LIMIT=20 LOAD_MAX=5 $HOME/idle-shutdown.sh"
 ```
 
-Your SSH session drops and the VM shows as Stopped in the GCP console. Restart it:
+Your session drops and the machine powers off. Start it again from wherever it is hosted:
 
-```bash
-gcloud compute instances start <vm-name> --zone <zone>
-```
+| Platform | Start command or action |
+|---|---|
+| Google Cloud | `gcloud compute instances start <vm-name> --zone <zone>` |
+| AWS EC2 | `aws ec2 start-instances --instance-ids <instance-id>` |
+| Azure | `az vm start --resource-group <group> --name <vm-name>` |
+| KVM/libvirt | `virsh start <domain>` |
+| VirtualBox | `VBoxManage startvm <vm-name>` |
+| VMware, Hyper-V, Proxmox | Power on from the platform's console |
+| Physical machine | Power button, Wake-on-LAN or IPMI |
 
 After testing, no changes are needed: the production default is 7200 seconds unless `IDLE_LIMIT` is passed.
 
@@ -195,7 +228,7 @@ date -d @$(cat /run/idle-since)               # when the current idle period sta
 
 ## Notes
 
-- Optional complement: a GCP instance schedule (Compute Engine > Instance schedules) to stop the VM at fixed times.
+- Optional complement: your platform's own scheduler (for example, cloud instance schedules) to stop machines at fixed times.
 
 ## Changelog
 
